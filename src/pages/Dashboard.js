@@ -1,0 +1,223 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
+
+export default function Dashboard() {
+  const [accounts, setAccounts] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [selectedAccount, setSelectedAccount] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ amount: '', description: '', toAccountId: '' });
+  const [action, setAction] = useState(null);
+  const [message, setMessage] = useState('');
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    fetchAccounts();
+  }, []);
+
+  const fetchAccounts = async () => {
+    try {
+      const response = await api.get('/api/Accounts');
+      setAccounts(response.data);
+      if (response.data.length > 0) {
+        setSelectedAccount(response.data[0]);
+        fetchTransactions(response.data[0].id);
+      }
+    } catch {
+      logout();
+      navigate('/');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchTransactions = async (accountId) => {
+    try {
+      const response = await api.get(`/api/Transactions/${accountId}`);
+      setTransactions(response.data);
+    } catch {
+      setTransactions([]);
+    }
+  };
+
+  const createAccount = async () => {
+    try {
+      await api.post('/api/Accounts', { type: 0, currency: 'EUR' });
+      fetchAccounts();
+      setMessage('Account created successfully!');
+    } catch {
+      setMessage('Error creating account.');
+    }
+  };
+
+  const handleTransaction = async () => {
+    try {
+      const payload = action === 'transfer'
+        ? { fromAccountId: selectedAccount.id, toAccountId: form.toAccountId, amount: parseFloat(form.amount), description: form.description }
+        : { accountId: selectedAccount.id, amount: parseFloat(form.amount), description: form.description };
+
+      await api.post(`/api/Transactions/${action}`, payload);
+      setMessage(`${action} successful!`);
+      setForm({ amount: '', description: '', toAccountId: '' });
+      setAction(null);
+      fetchAccounts();
+      fetchTransactions(selectedAccount.id);
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'Transaction failed.');
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  if (loading) return <div style={styles.loading}>Loading...</div>;
+
+  return (
+    <div style={styles.container}>
+      {/* Header */}
+      <div style={styles.header}>
+        <h1 style={styles.headerTitle}>🏦 Financial Dashboard</h1>
+        <button style={styles.logoutBtn} onClick={handleLogout}>Logout</button>
+      </div>
+
+      <div style={styles.content}>
+        {/* Accounts */}
+        <div style={styles.section}>
+          <div style={styles.sectionHeader}>
+            <h2 style={styles.sectionTitle}>My Accounts</h2>
+            <button style={styles.btnSmall} onClick={createAccount}>+ New Account</button>
+          </div>
+
+          {accounts.length === 0 ? (
+            <p style={styles.empty}>No accounts yet. Create one!</p>
+          ) : (
+            accounts.map(account => (
+              <div
+                key={account.id}
+                style={{
+                  ...styles.accountCard,
+                  border: selectedAccount?.id === account.id ? '2px solid #e94560' : '2px solid transparent'
+                }}
+                onClick={() => {
+                  setSelectedAccount(account);
+                  fetchTransactions(account.id);
+                }}
+              >
+                <p style={styles.accountType}>
+                  {account.type === 0 ? '💳 Checking' : account.type === 1 ? '💰 Savings' : '📈 Investment'}
+                </p>
+                <p style={styles.accountBalance}>{account.balance.toFixed(2)} {account.currency}</p>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Transactions */}
+        {selectedAccount && (
+          <div style={styles.section}>
+            <h2 style={styles.sectionTitle}>Transactions</h2>
+
+            {/* Action Buttons */}
+            <div style={styles.actionButtons}>
+              <button style={styles.btnDeposit} onClick={() => setAction('deposit')}>+ Deposit</button>
+              <button style={styles.btnWithdraw} onClick={() => setAction('withdraw')}>- Withdraw</button>
+              <button style={styles.btnTransfer} onClick={() => setAction('transfer')}>⇄ Transfer</button>
+            </div>
+
+            {/* Transaction Form */}
+            {action && (
+              <div style={styles.form}>
+                <h3 style={styles.formTitle}>{action.charAt(0).toUpperCase() + action.slice(1)}</h3>
+                {action === 'transfer' && (
+                  <input
+                    style={styles.input}
+                    placeholder="Destination Account ID"
+                    value={form.toAccountId}
+                    onChange={(e) => setForm({ ...form, toAccountId: e.target.value })}
+                  />
+                )}
+                <input
+                  style={styles.input}
+                  placeholder="Amount"
+                  type="number"
+                  value={form.amount}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                />
+                <input
+                  style={styles.input}
+                  placeholder="Description"
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button style={styles.btnConfirm} onClick={handleTransaction}>Confirm</button>
+                  <button style={styles.btnCancel} onClick={() => setAction(null)}>Cancel</button>
+                </div>
+              </div>
+            )}
+
+            {message && <p style={styles.message}>{message}</p>}
+
+            {/* Transaction List */}
+            {transactions.length === 0 ? (
+              <p style={styles.empty}>No transactions yet.</p>
+            ) : (
+              transactions.map(tx => (
+                <div key={tx.id} style={styles.txCard}>
+                  <div>
+                    <p style={styles.txType}>
+                      {tx.type === 0 ? '⬆️ Deposit' : tx.type === 1 ? '⬇️ Withdrawal' : '⇄ Transfer'}
+                    </p>
+                    <p style={styles.txDesc}>{tx.description}</p>
+                  </div>
+                  <p style={{
+                    ...styles.txAmount,
+                    color: tx.type === 0 ? '#4caf50' : '#e94560'
+                  }}>
+                    {tx.type === 0 ? '+' : '-'}{tx.amount.toFixed(2)} {tx.currency}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const styles = {
+  container: { minHeight: '100vh', background: '#1a1a2e', color: '#fff' },
+  loading: { minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a2e', color: '#fff', fontSize: '24px' },
+  header: { background: '#0f3460', padding: '16px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
+  headerTitle: { color: '#e94560', margin: 0 },
+  logoutBtn: { background: 'transparent', color: '#aaa', border: '1px solid #aaa', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer' },
+  content: { padding: '32px', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '24px' },
+  section: { background: '#0f3460', borderRadius: '16px', padding: '24px' },
+  sectionHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' },
+  sectionTitle: { color: '#fff', margin: 0 },
+  accountCard: { background: '#1a1a2e', borderRadius: '12px', padding: '16px', marginBottom: '12px', cursor: 'pointer' },
+  accountType: { color: '#aaa', margin: '0 0 4px 0', fontSize: '14px' },
+  accountBalance: { color: '#fff', margin: 0, fontSize: '24px', fontWeight: 'bold' },
+  actionButtons: { display: 'flex', gap: '8px', marginBottom: '16px' },
+  btnDeposit: { flex: 1, padding: '10px', background: '#4caf50', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+  btnWithdraw: { flex: 1, padding: '10px', background: '#e94560', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+  btnTransfer: { flex: 1, padding: '10px', background: '#ff9800', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+  btnSmall: { background: '#e94560', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: 'pointer' },
+  form: { background: '#1a1a2e', borderRadius: '12px', padding: '16px', marginBottom: '16px' },
+  formTitle: { color: '#fff', margin: '0 0 12px 0' },
+  input: { width: '100%', padding: '10px', marginBottom: '10px', borderRadius: '8px', border: 'none', background: '#0f3460', color: '#fff', boxSizing: 'border-box' },
+  btnConfirm: { flex: 1, padding: '10px', background: '#e94560', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+  btnCancel: { flex: 1, padding: '10px', background: '#333', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer' },
+  message: { color: '#4caf50', textAlign: 'center', marginBottom: '12px' },
+  empty: { color: '#aaa', textAlign: 'center' },
+  txCard: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1a1a2e', borderRadius: '8px', padding: '12px', marginBottom: '8px' },
+  txType: { color: '#fff', margin: '0 0 4px 0', fontWeight: 'bold' },
+  txDesc: { color: '#aaa', margin: 0, fontSize: '14px' },
+  txAmount: { fontWeight: 'bold', fontSize: '18px' },
+};
