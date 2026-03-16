@@ -10,6 +10,9 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ amount: '', description: '', toAccountId: '' });
   const [action, setAction] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [message, setMessage] = useState('');
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -51,6 +54,21 @@ export default function Dashboard() {
       setMessage('Account created successfully!');
     } catch {
       setMessage('Error creating account.');
+    }
+  };
+
+  const handleSearchUser = async (query) => {
+    setSearchQuery(query);
+    if (query.length < 2) { setSearchResults([]); return; }
+
+    setSearchLoading(true);
+    try {
+      const res = await api.get(`/api/Accounts/search?q=${query}`);
+      setSearchResults(res.data);
+    } catch (err) {
+      console.error('Search error:', err);
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -135,12 +153,35 @@ export default function Dashboard() {
               <div style={styles.form}>
                 <h3 style={styles.formTitle}>{action.charAt(0).toUpperCase() + action.slice(1)}</h3>
                 {action === 'transfer' && (
-                  <input
-                    style={styles.input}
-                    placeholder="Destination Account ID"
-                    value={form.toAccountId}
-                    onChange={(e) => setForm({ ...form, toAccountId: e.target.value })}
-                  />
+                  <div>
+                    <input
+                      style={styles.input}
+                      placeholder="Search by name or email..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearchUser(e.target.value)}
+                    />
+
+                    {searchLoading && <p style={{ color: '#aaa', margin: '4px 0' }}>Searching...</p>}
+
+                    {searchResults.length > 0 && (
+                      <ul style={styles.searchList}>
+                        {searchResults.map((account) => (
+                          <li
+                            key={account.id}
+                            onClick={() => {
+                              setForm({ ...form, toAccountId: account.id });
+                              setSearchQuery(`${account.userName} — ${account.balance} ${account.currency}`);
+                              setSearchResults([]);
+                            }}
+                            style={styles.searchItem}
+                          >
+                            <strong>{account.userName}</strong> ({account.email})<br />
+                            {account.balance} {account.currency}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
                 <input
                   style={styles.input}
@@ -221,4 +262,6 @@ const styles = {
   txType: { color: '#fff', margin: '0 0 4px 0', fontWeight: 'bold' },
   txDesc: { color: '#aaa', margin: 0, fontSize: '14px' },
   txAmount: { fontWeight: 'bold', fontSize: '18px' },
+  searchList: { listStyle: 'none', margin: '0 0 10px 0', padding: 0, background: '#0f3460', borderRadius: '8px', overflow: 'hidden' },
+  searchItem: { padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid #1a1a2e', color: '#fff', fontSize: '14px' },
 };
