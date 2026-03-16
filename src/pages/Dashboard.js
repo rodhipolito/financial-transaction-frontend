@@ -239,9 +239,9 @@ export default function Dashboard() {
                   </div>
                   <p style={{
                     ...styles.txAmount,
-                    color: tx.type === 0 ? '#4caf50' : '#e94560'
+                    color: (tx.type === 0 || (tx.type === 2 && tx.destinationAccountId === selectedAccount.id)) ? '#4caf50' : '#e94560'
                   }}>
-                    {tx.type === 0 ? '+' : '-'}{tx.amount.toFixed(2)} {tx.currency}
+                    {(tx.type === 0 || (tx.type === 2 && tx.destinationAccountId === selectedAccount.id)) ? '+' : '-'}{tx.amount.toFixed(2)} {tx.currency}
                   </p>
                 </div>
               ))
