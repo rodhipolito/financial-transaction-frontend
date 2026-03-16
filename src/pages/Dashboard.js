@@ -65,7 +65,7 @@ export default function Dashboard() {
 
     setSearchLoading(true);
     try {
-      const res = await api.get(`/api/Accounts/search?q=${query}`);
+      const res = await api.get(`/api/Accounts/search?q=${encodeURIComponent(query)}`);
       setSearchResults(res.data);
     } catch (err) {
       console.error('Search error:', err);
@@ -75,6 +75,10 @@ export default function Dashboard() {
   };
 
   const handleTransaction = async () => {
+    if (action === 'transfer' && !form.toAccountId) {
+      setMessage('Please select a recipient account from the search results.');
+      return;
+    }
     try {
       const payload = action === 'transfer'
         ? { fromAccountId: selectedAccount.id, toAccountId: form.toAccountId, amount: parseFloat(form.amount), description: form.description }
