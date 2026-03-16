@@ -13,6 +13,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [selectedDestination, setSelectedDestination] = useState(null);
   const [message, setMessage] = useState('');
   const { logout } = useAuth();
   const navigate = useNavigate();
@@ -59,6 +60,9 @@ export default function Dashboard() {
 
   const handleSearchUser = async (query) => {
     setSearchQuery(query);
+    setSelectedDestination(null);
+    setForm({ ...form, toAccountId: '' });
+
     if (query.length < 2) { setSearchResults([]); return; }
 
     setSearchLoading(true);
@@ -153,12 +157,12 @@ export default function Dashboard() {
               <div style={styles.form}>
                 <h3 style={styles.formTitle}>{action.charAt(0).toUpperCase() + action.slice(1)}</h3>
                 {action === 'transfer' && (
-                  <div>
+                  <div style={{ position: 'relative' }}>
                     <input
-                      style={styles.input}
-                      placeholder="Search by name or email..."
+                      placeholder="Search recipient by name or email..."
                       value={searchQuery}
                       onChange={(e) => handleSearchUser(e.target.value)}
+                      style={styles.input}
                     />
 
                     {searchLoading && <p style={{ color: '#aaa', margin: '4px 0' }}>Searching...</p>}
@@ -170,16 +174,26 @@ export default function Dashboard() {
                             key={account.id}
                             onClick={() => {
                               setForm({ ...form, toAccountId: account.id });
-                              setSearchQuery(`${account.userName} — ${account.balance} ${account.currency}`);
+                              setSelectedDestination(account);
+                              setSearchQuery(`${account.userName} (${account.email})`);
                               setSearchResults([]);
                             }}
                             style={styles.searchItem}
+                            onMouseEnter={e => e.currentTarget.style.background = '#243444'}
+                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                           >
-                            <strong>{account.userName}</strong> ({account.email})<br />
-                            {account.balance} {account.currency}
+                            <strong>{account.userName}</strong> — {account.email}
+                            <br />
+                            <small style={{ color: '#aaa' }}>{account.type} · {account.currency}</small>
                           </li>
                         ))}
                       </ul>
+                    )}
+
+                    {form.toAccountId && (
+                      <p style={{ color: '#4caf50', fontSize: 12, marginTop: 4 }}>
+                        ✓ Account selected
+                      </p>
                     )}
                   </div>
                 )}
@@ -198,7 +212,13 @@ export default function Dashboard() {
                 />
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button style={styles.btnConfirm} onClick={handleTransaction}>Confirm</button>
-                  <button style={styles.btnCancel} onClick={() => setAction(null)}>Cancel</button>
+                  <button style={styles.btnCancel} onClick={() => {
+                    setAction(null);
+                    setSearchQuery('');
+                    setSearchResults([]);
+                    setSelectedDestination(null);
+                    setForm({ amount: '', description: '', toAccountId: '' });
+                  }}>Cancel</button>
                 </div>
               </div>
             )}
@@ -262,6 +282,6 @@ const styles = {
   txType: { color: '#fff', margin: '0 0 4px 0', fontWeight: 'bold' },
   txDesc: { color: '#aaa', margin: 0, fontSize: '14px' },
   txAmount: { fontWeight: 'bold', fontSize: '18px' },
-  searchList: { listStyle: 'none', margin: '0 0 10px 0', padding: 0, background: '#0f3460', borderRadius: '8px', overflow: 'hidden' },
-  searchItem: { padding: '10px 12px', cursor: 'pointer', borderBottom: '1px solid #1a1a2e', color: '#fff', fontSize: '14px' },
+  searchList: { position: 'absolute', listStyle: 'none', margin: 0, padding: 0, background: '#1a2a3a', border: '1px solid #334', borderRadius: 8, width: '100%', zIndex: 10 },
+  searchItem: { padding: '10px 14px', cursor: 'pointer', borderBottom: '1px solid #223', color: '#fff', fontSize: '14px' },
 };
